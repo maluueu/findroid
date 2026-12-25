@@ -163,7 +163,7 @@ constructor(
                         .build()
                 }
                 "mpv" -> {
-                    MPVPlayer.Builder(application)
+                    MPVPlayer.Builder(application, jellyfinApi.api)
                         .setAudioAttributes(audioAttributes, true)
                         .setTrackSelectionParameters(trackSelector.parameters)
                         .setSeekBackIncrementMs(

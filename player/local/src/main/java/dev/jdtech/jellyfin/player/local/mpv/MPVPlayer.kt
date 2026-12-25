@@ -41,6 +41,7 @@ import dev.jdtech.mpv.MPVLib.MpvFormat
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
+import org.jellyfin.sdk.api.client.ApiClient
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -58,8 +59,10 @@ private constructor(
     videoOutput: String,
     audioOutput: String,
     hwDec: String,
+    api: ApiClient,
 ) : BasePlayer(), MPVLib.EventObserver, AudioManager.OnAudioFocusChangeListener {
     private val mpvLib: MPVLib
+    private val streams = MpvStreams(context, api)
 
     /** Runs every libmpv call after init on a thread of its own, in order. */
     private val calls = MpvCallQueue()
@@ -125,9 +128,10 @@ private constructor(
         videoOutput = builder.videoOutput,
         audioOutput = builder.audioOutput,
         hwDec = builder.hwDec,
+        api = builder.api,
     )
 
-    class Builder(val context: Context) {
+    class Builder(val context: Context, val api: ApiClient) {
         var audioAttributes: AudioAttributes = AudioAttributes.DEFAULT
             private set
 
@@ -807,14 +811,7 @@ private constructor(
     override fun addMediaItems(index: Int, mediaItems: MutableList<MediaItem>) {
         internalMediaItems.addAll(index, mediaItems)
         mediaItems.forEach { mediaItem ->
-            mpv.command(
-                arrayOf(
-                    "loadfile",
-                    "${mediaItem.localConfiguration?.uri}",
-                    "insert-at",
-                    index.toString(),
-                ),
-            )
+            loadFile(mediaItem, "insert-at", index.toString())
         }
     }
 
@@ -907,16 +904,17 @@ private constructor(
         initialCommands.clear()
     }
 
+    private fun loadFile(item: MediaItem, vararg options: String) {
+        val uri = item.localConfiguration?.uri ?: return
+        calls.post("command loadfile") {
+            mpvLib.command(arrayOf("loadfile", streams.open(uri.toString()), *options))
+        }
+    }
+
     /** Prepares the player. */
     override fun prepare() {
         internalMediaItems.forEachIndexed { index, mediaItem ->
-            mpv.command(
-                arrayOf(
-                    "loadfile",
-                    "${mediaItem.localConfiguration?.uri}",
-                    if (index == 0) "replace" else "append",
-                ),
-            )
+            loadFile(mediaItem, if (index == 0) "replace" else "append")
         }
         prepareMediaItem(initialIndex)
     }
@@ -1180,7 +1178,13 @@ private constructor(
         // destroy() waits for mpv's core to quit, and a core stuck on a wedged decoder or a dead
         // connection never does. It runs on the mpv thread, after the calls queued before it, and
         // this returns at once.
-        calls.close { mpvLib.destroy() }
+        calls.close {
+            try {
+                mpvLib.destroy()
+            } finally {
+                streams.close()
+            }
+        }
     }
 
     override fun getCurrentTracks(): Tracks {

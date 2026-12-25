@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -26,6 +27,14 @@ internal fun playbackHttpClient(api: ApiClient): OkHttpClient =
         }
         .build()
 
+internal fun HttpUrl.isJellyfinVideo(baseUrl: String?): Boolean {
+    val server = baseUrl?.toHttpUrlOrNull() ?: return false
+    return scheme == server.scheme &&
+        host == server.host &&
+        port == server.port &&
+        encodedPath.startsWith(server.encodedPath.trimEnd('/') + "/Videos/")
+}
+
 internal fun Request.withPlaybackAuth(
     baseUrl: String?,
     token: String?,
@@ -33,12 +42,7 @@ internal fun Request.withPlaybackAuth(
     device: DeviceInfo,
 ): Request {
     if (token.isNullOrBlank() || header("Authorization") != null) return this
-    val server = baseUrl?.toHttpUrlOrNull() ?: return this
-    if (url.scheme != server.scheme || url.host != server.host || url.port != server.port)
-        return this
-
-    val videoPath = server.encodedPath.trimEnd('/') + "/Videos/"
-    if (!url.encodedPath.startsWith(videoPath)) return this
+    if (!url.isJellyfinVideo(baseUrl)) return this
 
     val authorization =
         AuthorizationHeaderBuilder.buildHeader(
