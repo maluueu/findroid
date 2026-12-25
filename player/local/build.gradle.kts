@@ -29,6 +29,7 @@ dependencies {
     implementation(projects.settings)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.lifecycle.viewmodel)
+    implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.hilt.android)
@@ -36,5 +37,7 @@ dependencies {
     implementation(libs.jellyfin.core)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.libmpv)
+    implementation(libs.okhttp)
     implementation(libs.timber)
+    testImplementation(libs.junit)
 }
